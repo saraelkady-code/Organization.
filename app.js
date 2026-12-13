@@ -14,7 +14,7 @@ const app = {
 };
 
 const categoryColors = {
-  Personal: "#877bd8", Work: "#7195d8", Health: "#e3a17b",
+  Personal: "#7195d8", Work: "#7195d8", Health: "#e3a17b",
   Family: "#72b89d", Reminder: "#73b89b", "Google Calendar": "#4f8dca",
 };
 const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -76,7 +76,7 @@ function toApiDateTime(value) {
 function escaped(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
 }
-function colorFor(item) { return item.color || categoryColors[item.category] || "#877bd8"; }
+function colorFor(item) { return item.color || categoryColors[item.category] || "#7195d8"; }
 function sameDay(a, b) { return localDateKey(a) === localDateKey(b); }
 function startOfWeek(date, monday = true) {
   const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -270,7 +270,7 @@ function normalizeLocalEvent(payload, existing = {}) {
     event.end = new Date(event.end).toISOString();
   }
   event.category = String(event.category || "Personal").slice(0, 40);
-  event.color = String(event.color || categoryColors[event.category] || "#6c7cf0");
+  event.color = String(event.color || categoryColors[event.category] || "#7195d8");
   event.description = String(event.description || "").slice(0, 2000);
   event.recurrence = ["none","daily","weekly","monthly"].includes(event.recurrence) ? event.recurrence : "none";
   if (event.reminder && !Number.isFinite(Date.parse(event.reminder))) throw new Error("Enter a valid reminder time.");
@@ -383,7 +383,7 @@ function parseNaturalInput(text) {
     start: start.toISOString(),
     end: new Date(start.getTime() + 30 * 60000).toISOString(),
     reminder: new Date(start.getTime() - 10 * 60000).toISOString(),
-    category: "Reminder", color: "#a58bea",
+    category: "Reminder", color: "#73b89b",
   };
 }
 
