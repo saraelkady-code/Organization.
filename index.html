@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f6fa">
+  <meta name="description" content="A calm, thoughtful space for your calendar, tasks, and daily plans.">
+  <title>Organization — Make room for what matters</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar glass">
+      <a class="brand" href="#" aria-label="Organization home">
+        <span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="6" width="24" height="22" rx="7"/><path d="M10 3v6M22 3v6M4 13h24M11 19h3M18 19h3M11 23h3"/></svg></span>
+        <span class="brand-name">organization<span class="brand-period">.</span></span>
+      </a>
+      <div class="side-label">WORKSPACE</div>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <button class="nav-link active" data-view="dashboard"><span class="nav-icon">◫</span>Overview</button>
+        <button class="nav-link" data-view="calendar"><span class="nav-icon">▦</span>Calendar</button>
+        <button class="nav-link" data-view="tasks"><span class="nav-icon">☷</span>My tasks<span class="nav-count" id="task-count">0</span></button>
+        <button class="nav-link" data-view="assistant"><span class="nav-icon">✳</span>Assistant</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="sidebar-note">
+          <div class="note-orb">✦</div>
+          <p>A little more space for the things that matter.</p>
+        </div>
+        <button class="nav-link" data-view="settings"><span class="nav-icon">⚙</span>Settings</button>
+        <div class="profile-row"><div class="avatar">Y</div><div><strong>Your space</strong><small>Personal workspace</small></div><span class="profile-menu">···</span></div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark small"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="6" width="24" height="22" rx="7"/><path d="M10 3v6M22 3v6M4 13h24M11 19h3M18 19h3"/></svg></span>organization<span class="brand-period">.</span></div>
+        <div class="breadcrumb"><span id="crumb-section">Your overview</span><span class="crumb-slash">/</span><span id="crumb-date"></span></div>
+        <div class="topbar-actions">
+          <div class="live-clock"><span class="live-dot"></span><span id="clock">--:--</span></div>
+          <button class="icon-button theme-toggle" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle appearance">◐</button>
+          <button class="button button-primary top-create" id="top-create"><span>＋</span> New</button>
+          <button class="icon-button mobile-menu" id="mobile-menu" aria-label="Open navigation">☰</button>
+        </div>
+      </header>
+
+      <section class="view-panel active" id="view-dashboard">
+        <div class="welcome-row">
+          <div><p class="eyebrow" id="welcome-date">YOUR DAY, AT A GLANCE</p><h1 id="greeting">Make today yours.</h1><p class="subheading">A little structure can make room for a lot.</p></div>
+          <button class="button button-primary desktop-create" id="hero-create"><span>＋</span> Create event</button>
+        </div>
+        <div class="dashboard-grid">
+          <div class="dashboard-main">
+            <section class="card today-card">
+              <div class="section-heading"><div><div class="section-kicker">TODAY</div><h2 id="today-title">Your schedule</h2></div><button class="text-button" data-go="calendar">Full calendar <span>↗</span></button></div>
+              <div class="today-summary"><div class="summary-icon">☼</div><div><strong id="schedule-summary">A clear day is a good place to begin.</strong><span id="schedule-subtitle">Your plans will find their place here.</span></div></div>
+              <div class="agenda-list" id="today-agenda"></div>
+              <button class="add-inline" id="add-event-inline"><span>＋</span> Add to your day</button>
+            </section>
+            <section class="card task-card">
+              <div class="section-heading"><div><div class="section-kicker">IN PROGRESS</div><h2>Your priorities</h2></div><button class="text-button" data-go="tasks">All tasks <span>↗</span></button></div>
+              <div class="task-list compact" id="dashboard-tasks"></div>
+              <button class="add-inline" id="add-task-inline"><span>＋</span> Add a task</button>
+            </section>
+          </div>
+          <div class="dashboard-aside">
+            <section class="card progress-card">
+              <div class="section-heading"><div><div class="section-kicker">DAILY RHYTHM</div><h2>Progress</h2></div><span class="progress-spark">↗</span></div>
+              <div class="progress-ring-wrap"><div class="progress-ring" id="progress-ring"><div class="progress-center"><strong id="progress-percent">0%</strong><span>complete</span></div></div></div>
+              <div class="progress-caption"><strong id="progress-label">A fresh start</strong><span id="progress-detail">Your day is waiting</span></div>
+              <div class="metric-divider"></div>
+              <div class="metric-row"><span><i class="metric-dot purple"></i>Tasks completed</span><strong id="completed-count">0 / 0</strong></div>
+              <div class="metric-row"><span><i class="metric-dot blue"></i>Time available</span><strong id="available-time">8h 00m</strong></div>
+            </section>
+            <section class="assistant-teaser">
+              <div class="teaser-head"><span class="teaser-icon">✳</span><span class="section-kicker">A THOUGHTFUL NUDGE</span></div>
+              <h3 id="nudge-title">Your day, gently organized.</h3>
+              <p id="nudge-copy">Add a task and I’ll find a comfortable place for it in your week.</p>
+              <button class="text-button" data-go="assistant">Meet your assistant <span>→</span></button>
+            </section>
+          </div>
+        </div>
+        <section class="card upcoming-card">
+          <div class="section-heading"><div><div class="section-kicker">AHEAD OF YOU</div><h2>Coming up</h2></div><button class="text-button" data-go="calendar">See calendar <span>↗</span></button></div>
+          <div class="upcoming-strip" id="upcoming-events"></div>
+        </section>
+      </section>
+
+      <section class="view-panel" id="view-calendar">
+        <div class="page-heading calendar-heading"><div><p class="eyebrow">YOUR TIME, WELL SPENT</p><h1>Calendar</h1></div><button class="button button-primary" id="calendar-create"><span>＋</span> New event</button></div>
+        <section class="card calendar-card">
+          <div class="calendar-toolbar"><div class="date-navigation"><button class="icon-button" id="calendar-prev" aria-label="Previous">‹</button><button class="button button-quiet" id="calendar-today">Today</button><button class="icon-button" id="calendar-next" aria-label="Next">›</button><h2 id="calendar-title">Month</h2></div><div class="view-switch" role="group" aria-label="Calendar view"><button data-mode="day">Day</button><button data-mode="week">Week</button><button class="selected" data-mode="month">Month</button></div></div>
+          <div id="calendar-grid" class="calendar-grid"></div>
+          <div class="calendar-legend"><span><i class="legend-dot lavender"></i>Personal</span><span><i class="legend-dot blue"></i>Work</span><span><i class="legend-dot peach"></i>Health</span><span><i class="legend-dot mint"></i>Reminder</span></div>
+        </section>
+      </section>
+
+      <section class="view-panel" id="view-tasks">
+        <div class="page-heading"><div><p class="eyebrow">ONE THING AT A TIME</p><h1>Your tasks</h1><p class="subheading">Keep what matters close. Let the rest wait.</p></div><button class="button button-primary" id="task-create"><span>＋</span> New task</button></div>
+        <section class="card tasks-page-card"><div class="task-filter-bar"><div class="filter-tabs"><button class="selected" data-filter="open">To do <span id="open-task-count">0</span></button><button data-filter="completed">Completed</button><button data-filter="all">Everything</button></div><button class="text-button" id="organize-tasks">✳ Organize my week</button></div><div class="task-list full" id="all-tasks"></div></section>
+      </section>
+
+      <section class="view-panel" id="view-assistant">
+        <div class="page-heading"><div><p class="eyebrow">A LITTLE HELP, RIGHT WHEN YOU NEED IT</p><h1>Your organization assistant</h1><p class="subheading">Tell me what’s on your mind. We’ll find it a place.</p></div></div>
+        <div class="assistant-layout">
+          <section class="card assistant-chat-card"><div class="assistant-welcome"><div class="assistant-big-icon">✳</div><div><div class="section-kicker">YOUR LOCAL ASSISTANT</div><h2>Let’s make room for it.</h2><p>No external AI. Just a thoughtful schedule, shaped around your time.</p></div></div>
+            <form id="natural-form" class="natural-form"><label for="natural-input">Try “Remind me tomorrow at 5 PM to study”</label><div class="natural-input-wrap"><span>✦</span><input id="natural-input" autocomplete="off" placeholder="What would you like to remember?"><button type="submit" class="button button-primary">Add reminder <span>→</span></button></div></form>
+            <div class="assistant-suggestions"><span class="section-kicker">A FEW IDEAS</span><button class="prompt-chip">Find a good time for my tasks</button><button class="prompt-chip">How much free time do I have today?</button></div>
+          </section>
+          <section class="card organize-card"><div class="section-heading"><div><div class="section-kicker">GENTLE PLANNING</div><h2>Make a little plan</h2></div><span class="plan-icon">✧</span></div><p class="card-description">I’ll fit your open tasks into your working hours, respecting deadlines and priorities.</p><button class="button button-dark" id="plan-button">Find space in my week <span>→</span></button><div id="plan-results" class="plan-results"><div class="empty-plan"><span>✳</span><p>Your suggestions will appear here.</p></div></div></section>
+        </div>
+        <section class="card assistant-insights"><div class="section-heading"><div><div class="section-kicker">A CLEARER PICTURE</div><h2>Your time today</h2></div></div><div class="insight-grid"><div><span class="insight-icon lavender-bg">◷</span><div><strong id="assistant-free-time">—</strong><span>available in work hours</span></div></div><div><span class="insight-icon blue-bg">▦</span><div><strong id="assistant-event-count">0</strong><span>events on your calendar</span></div></div><div><span class="insight-icon peach-bg">☷</span><div><strong id="assistant-task-count">0</strong><span>tasks still to do</span></div></div></div></section>
+      </section>
+
+      <section class="view-panel" id="view-settings">
+        <div class="page-heading"><div><p class="eyebrow">MAKE IT FEEL LIKE YOURS</p><h1>Settings</h1><p class="subheading">A few small things to make your space work for you.</p></div></div>
+        <div class="settings-layout">
+          <section class="card settings-card"><div class="settings-title"><span class="settings-icon">◐</span><div><h2>Appearance & time</h2><p>Your workspace, your rhythm.</p></div></div>
+            <label class="setting-row"><span><strong>Appearance</strong><small>Choose the feel of your workspace</small></span><select id="setting-theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+            <label class="setting-row"><span><strong>Clock format</strong><small>Choose how time appears</small></span><select id="setting-format"><option value="24">24-hour</option><option value="12">12-hour</option></select></label>
+            <label class="setting-row"><span><strong>Timezone</strong><small>Used for events, reminders, and planning</small></span><select id="setting-timezone"><option value="Europe/Berlin">Berlin (Europe/Berlin)</option></select></label>
+            <label class="setting-row"><span><strong>Working hours</strong><small>When should I plan your tasks?</small></span><span class="time-pair"><input type="time" id="setting-work-start"><span>to</span><input type="time" id="setting-work-end"></span></label>
+            <label class="setting-row"><span><strong>Start week on Monday</strong><small>Set your preferred first day</small></span><input class="toggle" type="checkbox" id="setting-week-start"></label>
+            <label class="setting-row"><span><strong>Reminders</strong><small>Allow in-app and browser reminders</small></span><input class="toggle" type="checkbox" id="setting-reminders"></label>
+            <div class="settings-footer"><button class="button button-primary" id="save-settings">Save preferences</button><span id="settings-saved" role="status"></span></div>
+          </section>
+          <div class="settings-side">
+            <section class="card settings-card google-card"><div class="settings-title"><span class="settings-icon google-icon">⌁</span><div><h2>Offline by design</h2><p id="google-status">This device only</p></div></div><p class="card-description">No account, server, or internet connection is needed after installation. Each phone keeps its own private calendar and tasks. Google Calendar sync is not included in this offline edition.</p><div id="google-setup" class="google-setup">Install while online once; then open Organization from your Home Screen, even when offline.</div></section>
+            <section class="card settings-card data-card"><div class="settings-title"><span class="settings-icon">⇄</span><div><h2>Your data</h2><p>Keep a copy, or bring one along.</p></div></div><p class="card-description">Events and tasks are saved in this device’s browser storage. Export a backup before changing or clearing this device.</p><div class="data-actions"><button class="button button-quiet" id="export-data">↓ Export backup</button><button class="button button-quiet" id="import-data">↑ Import backup</button><input id="import-file" type="file" accept="application/json,.json" hidden></div></section>
+            <div class="privacy-note"><span>⌂</span><p><strong>Private by design</strong><br>Your information stays in Organization’s storage on this device. It is not sent to a server.</p></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div class="mobile-nav-scrim" id="mobile-scrim"></div>
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+  <div class="modal-backdrop" id="modal-backdrop" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-header"><div><p class="eyebrow" id="modal-kicker">MAKE IT YOURS</p><h2 id="modal-title">New event</h2></div><button class="icon-button" id="modal-close" aria-label="Close">×</button></div><form id="item-form"><div id="event-fields">
+      <label class="field-label">Event name<input name="title" required maxlength="160" placeholder="What are you planning?"></label>
+      <div class="field-grid"><label class="field-label">Starts<input name="start" type="datetime-local" required></label><label class="field-label" id="event-end-field">Ends<input name="end" type="datetime-local" required></label></div>
+      <div class="field-grid"><label class="field-label">Category<select name="category"><option>Personal</option><option>Work</option><option>Health</option><option>Family</option><option>Reminder</option></select></label><label class="field-label">Repeat<select name="recurrence"><option value="none">Does not repeat</option><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every month</option></select></label></div>
+      <label class="field-label">Reminder<select name="reminderOffset"><option value="0">No reminder</option><option value="5">At event time</option><option value="10" selected>10 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option></select></label>
+      <label class="field-label">Notes<textarea name="description" rows="2" placeholder="Anything else to remember?"></textarea></label>
+      <label class="check-line"><input name="allDay" type="checkbox" id="event-all-day"> All day</label>
+    </div><div id="task-fields" hidden>
+      <label class="field-label">Task name<input name="title" required maxlength="160" placeholder="What needs doing?"></label>
+      <div class="field-grid"><label class="field-label">Due date & time<input name="due" type="datetime-local"></label><label class="field-label">Estimated time<select name="duration"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option><option value="240">4 hours</option></select></label></div>
+      <div class="field-grid"><label class="field-label">Priority<select name="priority"><option value="low">Low</option><option value="medium" selected>Normal</option><option value="high">High</option></select></label><label class="field-label">Category<select name="category"><option>Personal</option><option>Work</option><option>Health</option><option>Family</option></select></label></div>
+      <label class="field-label">Reminder<select name="reminderOffset"><option value="0">No reminder</option><option value="10" selected>10 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select></label>
+    </div><div class="modal-footer"><button type="button" class="button button-danger" id="modal-delete" hidden>Delete</button><span class="modal-spacer"></span><button type="button" class="button button-quiet" id="modal-cancel">Cancel</button><button type="submit" class="button button-primary" id="modal-submit">Save event</button></div></form></section></div>
+  <script src="app.js" defer></script>
+</body>
+</html>
