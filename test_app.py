@@ -31,6 +31,33 @@ class OrganizationSchedulingTests(unittest.TestCase):
         self.assertEqual(datetime.fromisoformat(result["start"]).date(), expected_day)
         self.assertEqual(datetime.fromisoformat(result["start"]).hour, 17)
 
+    def test_natural_language_handles_relative_minutes_and_typos(self):
+        before = app.now()
+
+        result = app.parse_natural_input("Remimd me in 20 minuts to wrtie notes")
+        start = datetime.fromisoformat(result["start"])
+
+        self.assertEqual(result["title"], "wrtie notes")
+        self.assertGreaterEqual(start, before + timedelta(minutes=19))
+        self.assertLessEqual(start, before + timedelta(minutes=21))
+
+    def test_natural_language_places_request_in_first_free_work_slot(self):
+        state = app.default_state()
+        today = app.now().date()
+        state["events"].append(app.normalize_event({
+            "id": "busy",
+            "title": "Morning block",
+            "start": datetime.combine(today, datetime.min.time(), app.BERLIN).replace(hour=9).isoformat(),
+            "end": datetime.combine(today, datetime.min.time(), app.BERLIN).replace(hour=10).isoformat(),
+        }))
+
+        result = app.parse_natural_input("Schedule wrtie notes at any free work hour", state)
+        start = datetime.fromisoformat(result["start"])
+
+        self.assertEqual(result["title"], "wrtie notes")
+        self.assertGreaterEqual(start.hour, 10)
+        self.assertLess(start.hour, 17)
+
     def test_berlin_timezone_keeps_standard_and_daylight_offsets(self):
         winter = app.parse_iso("2027-01-15T09:00:00+01:00", "start")
         summer = app.parse_iso("2027-07-15T09:00:00+02:00", "start")

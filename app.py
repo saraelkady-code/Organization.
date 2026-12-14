@@ -6,6 +6,7 @@ import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+from difflib import get_close_matches
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -323,14 +324,99 @@ def find_free_time(state):
     return minutes
 
 
-def parse_natural_input(text):
+def first_free_work_slot(state, duration_minutes=30):
+    settings = state["settings"]
+    start_hour, start_minute = map(int, settings.get("workStart", "09:00").split(":"))
+    end_hour, end_minute = map(int, settings.get("workEnd", "17:00").split(":"))
+    current = now().replace(second=0, microsecond=0)
+    work_start = datetime.combine(current.date(), time(start_hour, start_minute), BERLIN)
+    work_end = datetime.combine(current.date(), time(end_hour, end_minute), BERLIN)
+    cursor = max(work_start, current)
+
+    busy = []
+    for event in state["events"]:
+        if event.get("status") == "cancelled":
+            continue
+        occurrence = event_occurrence(event, current.date())
+        if occurrence:
+            busy.append(occurrence)
+    for task in state["tasks"]:
+        if task.get("completed") or not task.get("scheduledStart") or not task.get("scheduledEnd"):
+            continue
+        busy.append((parse_iso(task["scheduledStart"], "scheduledStart"), parse_iso(task["scheduledEnd"], "scheduledEnd")))
+
+    for block_start, block_end in sorted(busy):
+        if cursor + timedelta(minutes=duration_minutes) <= block_start:
+            return cursor, cursor + timedelta(minutes=duration_minutes)
+        if cursor < block_end:
+            cursor = max(cursor, block_end)
+    if cursor + timedelta(minutes=duration_minutes) <= work_end:
+        return cursor, cursor + timedelta(minutes=duration_minutes)
+    if current.date() < (current + timedelta(days=1)).date():
+        for offset in range(1, 15):
+            day = current.date() + timedelta(days=offset)
+            cursor = datetime.combine(day, time(start_hour, start_minute), BERLIN)
+            finish = datetime.combine(day, time(end_hour, end_minute), BERLIN)
+            day_busy = []
+            for event in state["events"]:
+                if event.get("status") == "cancelled":
+                    continue
+                occurrence = event_occurrence(event, day)
+                if occurrence:
+                    day_busy.append(occurrence)
+            for block_start, block_end in sorted(day_busy):
+                if cursor + timedelta(minutes=duration_minutes) <= block_start:
+                    return cursor, cursor + timedelta(minutes=duration_minutes)
+                if cursor < block_end:
+                    cursor = max(cursor, block_end)
+            if cursor + timedelta(minutes=duration_minutes) <= finish:
+                return cursor, cursor + timedelta(minutes=duration_minutes)
+    return None
+
+
+def parse_natural_input(text, state=None):
     text = text.strip()
     if not text:
         raise ValueError("Tell me what you would like to remember.")
     lower = text.lower()
+    typo_words = {
+        "remimd": "remind", "reminde": "remind", "remeber": "remember",
+        "tomorow": "tomorrow", "tomoroww": "tomorrow", "tommorrow": "tomorrow",
+        "tommorow": "tomorrow", "tomo": "tomorrow",
+        "minuts": "minutes", "mins": "minutes", "minuite": "minute",
+        "minuites": "minutes", "houre": "hour", "houres": "hours", "tmrw": "tomorrow",
+        "todday": "today", "teomorrow": "tomorrow",
+        "wendsday": "wednesday", "wednsday": "wednesday", "thurday": "thursday",
+        "fridy": "friday", "satrday": "saturday", "sundy": "sunday",
+    }
+    known_words = set(typo_words.values()) | {
+        "remind", "remember", "tomorrow", "today", "monday", "tuesday",
+        "wednesday", "thursday", "friday", "saturday", "sunday", "minutes",
+        "minute", "hours", "hour", "free", "work", "schedule", "study",
+    }
+    for word, corrected in typo_words.items():
+        lower = re.sub(r"\b{}\b".format(re.escape(word)), corrected, lower)
+    lower_words = re.findall(r"\b[a-z]+\b", lower)
+    for word in lower_words:
+        if word not in typo_words and len(word) >= 4:
+            matches = get_close_matches(word, known_words, n=1, cutoff=0.78)
+            if matches:
+                lower = re.sub(r"\b{}\b".format(re.escape(word)), matches[0], lower)
     current = now()
     day = current.date()
-    if "day after tomorrow" in lower:
+    relative_time = False
+    relative_match = re.search(r"\bin\s+(\d{1,3})\s*(minutes?|mins?|hours?|hrs?)\b", lower)
+    if relative_match:
+        amount = int(relative_match.group(1))
+        unit = relative_match.group(2)
+        if unit.startswith("h"):
+            begin = current + timedelta(hours=amount)
+        else:
+            begin = current + timedelta(minutes=amount)
+        day = begin.date()
+        hour, minute = begin.hour, begin.minute
+        relative_time = True
+    elif "day after tomorrow" in lower:
         day += timedelta(days=2)
     elif "tomorrow" in lower:
         day += timedelta(days=1)
@@ -343,22 +429,44 @@ def parse_natural_input(text):
                 delta = (weekday - day.weekday()) % 7 or 7
                 day += timedelta(days=delta)
                 break
+        relative_time = False
     hour, minute = 9, 0
-    match = re.search(r"\b(?:at\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b", lower)
-    if match:
-        hour = int(match.group(1)) % 12 + (12 if match.group(3) == "pm" else 0)
-        minute = int(match.group(2) or 0)
+    if relative_time:
+        hour, minute = begin.hour, begin.minute
     else:
-        match = re.search(r"\b(?:at\s*)?(\d{1,2}):(\d{2})\b", lower)
+        match = re.search(r"\b(?:at\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b", lower)
         if match:
-            hour, minute = int(match.group(1)), int(match.group(2))
+            hour = int(match.group(1)) % 12 + (12 if match.group(3) == "pm" else 0)
+            minute = int(match.group(2) or 0)
+        else:
+            match = re.search(r"\b(?:at\s*)?(\d{1,2}):(\d{2})\b", lower)
+            if match:
+                hour, minute = int(match.group(1)), int(match.group(2))
     if hour > 23 or minute > 59:
         raise ValueError("I couldn't understand that time. Try a time such as 5 PM or 17:00.")
-    title = re.sub(r"\b(remind me|reminder|to|on|at|tomorrow|today|day after tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", " ", text, flags=re.I)
+    title = re.sub(r"\b(remind me|remimd me|reminde me|reminder|remember|remeber|schedule|please|to|on|at|in|a|any|tomorrow|today|day after tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|in\s+\d{1,3}\s*(?:minutes?|minuts?|mins?|hours?|houres?|hrs?)|(?:minutes?|minuts?|mins?|hours?|houres?|hrs?)|free\s+(?:work\s+)?(?:slot|time|hours?)|work\s+hours?)\b", " ", text, flags=re.I)
     title = re.sub(r"\b\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b", " ", title, flags=re.I)
     title = re.sub(r"\s+", " ", title).strip(" .,-")
     if not title:
         title = "Reminder"
+
+    free_slot_request = bool(re.search(r"\b(any\s*(?:time|place)|free\s+(?:work\s+)?(?:slot|time|hours?)|any\s+(?:free\s+)?(?:work\s+)?(?:slot|time|hours?|place)|next\s+free)\b", lower))
+    if free_slot_request and state is not None:
+        slot = first_free_work_slot(state)
+        if slot:
+            begin, end = slot
+            hour, minute = begin.hour, begin.minute
+            day = begin.date()
+            return {
+                "title": title[:160],
+                "start": begin.isoformat(),
+                "end": end.isoformat(),
+                "reminder": (begin - timedelta(minutes=10)).isoformat(),
+                "category": "Reminder",
+                "color": "#73b89b",
+            }
+        raise ValueError("I couldn't find a free work-hour slot in the next two weeks.")
+
     begin = datetime.combine(day, time(hour, minute), BERLIN)
     return {
         "title": title[:160],
@@ -554,7 +662,9 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(state["settings"])
                 return
             if path == "/api/assistant/parse":
-                self.send_json({"event": parse_natural_input(str(data.get("text", "")))})
+                with LOCK:
+                    state = load_state()
+                    self.send_json({"event": parse_natural_input(str(data.get("text", "")), state)})
                 return
             if path == "/api/assistant/organize":
                 with LOCK:
