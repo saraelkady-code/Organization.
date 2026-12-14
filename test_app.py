@@ -41,6 +41,31 @@ class OrganizationSchedulingTests(unittest.TestCase):
         self.assertGreaterEqual(start, before + timedelta(minutes=19))
         self.assertLessEqual(start, before + timedelta(minutes=21))
 
+    def test_natural_language_accepts_relative_time_without_a_unit(self):
+        before = app.now()
+
+        result = app.parse_natural_input("Remind me in 20 to call Sam")
+        start = datetime.fromisoformat(result["start"])
+
+        self.assertEqual(result["title"], "call Sam")
+        self.assertGreaterEqual(start, before + timedelta(minutes=19))
+        self.assertLessEqual(start, before + timedelta(minutes=21))
+
+    def test_natural_language_accepts_shorthand_relative_units(self):
+        before = app.now()
+
+        minutes = app.parse_natural_input("Remind me in 20m to call Sam")
+        hours = app.parse_natural_input("Remind me in 2h to call Alex")
+        minute_start = datetime.fromisoformat(minutes["start"])
+        hour_start = datetime.fromisoformat(hours["start"])
+
+        self.assertEqual(minutes["title"], "call Sam")
+        self.assertEqual(hours["title"], "call Alex")
+        self.assertGreaterEqual(minute_start, before + timedelta(minutes=19))
+        self.assertLessEqual(minute_start, before + timedelta(minutes=21))
+        self.assertGreaterEqual(hour_start, before + timedelta(hours=1, minutes=59))
+        self.assertLessEqual(hour_start, before + timedelta(hours=2, minutes=1))
+
     def test_natural_language_places_request_in_first_free_work_slot(self):
         state = app.default_state()
         today = app.now().date()

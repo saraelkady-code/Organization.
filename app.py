@@ -405,10 +405,13 @@ def parse_natural_input(text, state=None):
     current = now()
     day = current.date()
     relative_time = False
-    relative_match = re.search(r"\bin\s+(\d{1,3})\s*(minutes?|mins?|hours?|hrs?)\b", lower)
+    relative_match = re.search(
+        r"\bin\s*(\d{1,3})\s*(m|min|mins?|minutes?|h|hr|hrs?|hours?)?\b",
+        lower,
+    )
     if relative_match:
         amount = int(relative_match.group(1))
-        unit = relative_match.group(2)
+        unit = (relative_match.group(2) or "minutes").lower()
         if unit.startswith("h"):
             begin = current + timedelta(hours=amount)
         else:
@@ -444,7 +447,8 @@ def parse_natural_input(text, state=None):
                 hour, minute = int(match.group(1)), int(match.group(2))
     if hour > 23 or minute > 59:
         raise ValueError("I couldn't understand that time. Try a time such as 5 PM or 17:00.")
-    title = re.sub(r"\b(remind me|remimd me|reminde me|reminder|remember|remeber|schedule|please|to|on|at|in|a|any|tomorrow|today|day after tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|in\s+\d{1,3}\s*(?:minutes?|minuts?|mins?|hours?|houres?|hrs?)|(?:minutes?|minuts?|mins?|hours?|houres?|hrs?)|free\s+(?:work\s+)?(?:slot|time|hours?)|work\s+hours?)\b", " ", text, flags=re.I)
+    title = re.sub(r"\bin\s*\d{1,3}\s*(?:m|min|mins?|minutes?|h|hr|hrs?|hours?)?\b", " ", text, flags=re.I)
+    title = re.sub(r"\b(remind me|remimd me|reminde me|reminder|remember|remeber|schedule|please|to|on|at|in|a|any|tomorrow|today|day after tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|(?:minutes?|minuts?|mins?|hours?|houres?|hrs?)|free\s+(?:work\s+)?(?:slot|time|hours?)|work\s+hours?)\b", " ", title, flags=re.I)
     title = re.sub(r"\b\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b", " ", title, flags=re.I)
     title = re.sub(r"\s+", " ", title).strip(" .,-")
     if not title:
