@@ -118,8 +118,8 @@
       <section class="view-panel" id="view-settings">
         <div class="page-heading"><div><p class="eyebrow">MAKE IT FEEL LIKE YOURS</p><h1>Settings</h1><p class="subheading">A few small things to make your space work for you.</p></div></div>
         <div class="settings-layout">
-          <section class="card settings-card"><div class="settings-title"><span class="settings-icon">◐</span><div><h2>Appearance & time</h2><p>Your workspace, your rhythm.</p></div></div>
-            <label class="setting-row"><span><strong>Appearance</strong><small>Choose the feel of your workspace</small></span><select id="setting-theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+          <section class="card settings-card appearance-card"><div class="settings-title"><span class="settings-icon">◐</span><div><h2>Appearance & time</h2><p>Your workspace, your rhythm.</p></div></div>
+            <label class="setting-row"><span><strong>Appearance</strong><small>Christmas mood forces dark mode when active</small></span><select id="setting-theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
             <label class="setting-row"><span><strong>Clock format</strong><small>Choose how time appears</small></span><select id="setting-format"><option value="24">24-hour</option><option value="12">12-hour</option></select></label>
             <label class="setting-row"><span><strong>Timezone</strong><small>Used for events, reminders, and planning</small></span><select id="setting-timezone"><option value="Europe/Berlin">Berlin (Europe/Berlin)</option></select></label>
             <label class="setting-row"><span><strong>Working hours</strong><small>When should I plan your tasks?</small></span><span class="time-pair"><input type="time" id="setting-work-start"><span>to</span><input type="time" id="setting-work-end"></span></label>
@@ -127,11 +127,24 @@
             <label class="setting-row"><span><strong>Reminders</strong><small>Allow in-app and browser reminders</small></span><input class="toggle" type="checkbox" id="setting-reminders"></label>
             <div class="settings-footer"><button class="button button-primary" id="save-settings">Save preferences</button><span id="settings-saved" role="status"></span></div>
           </section>
-          <div class="settings-side">
-            <section class="card settings-card google-card"><div class="settings-title"><span class="settings-icon google-icon">⌁</span><div><h2>Offline by design</h2><p id="google-status">This device only</p></div></div><p class="card-description">No account, server, or internet connection is needed after installation. Each phone keeps its own private calendar and tasks. Google Calendar sync is not included in this offline edition.</p><div id="google-setup" class="google-setup">Install while online once; then open Organization from your Home Screen, even when offline.</div></section>
-            <section class="card settings-card data-card"><div class="settings-title"><span class="settings-icon">⇄</span><div><h2>Your data</h2><p>Keep a copy, or bring one along.</p></div></div><p class="card-description">Events and tasks are saved in this device’s browser storage. Export a backup before changing or clearing this device.</p><div class="data-actions"><button class="button button-quiet" id="export-data">↓ Export backup</button><button class="button button-quiet" id="import-data">↑ Import backup</button><input id="import-file" type="file" accept="application/json,.json" hidden></div></section>
-            <div class="privacy-note"><span>⌂</span><p><strong>Private by design</strong><br>Your information stays in Organization’s storage on this device. It is not sent to a server.</p></div>
-          </div>
+          <section class="card settings-card branding-card">
+            <div class="settings-title"><span class="settings-icon">✦</span><div><h2>Branding & season</h2><p>Make this space feel like yours.</p></div></div>
+            <label class="setting-row"><span><strong>Theme color</strong><small>Choose a workspace accent</small></span><select id="setting-accent-color" aria-label="Theme color"><option value="green">Green</option><option value="red">Red</option><option value="blue">Blue</option><option value="purple">Purple</option><option value="pink">Pink</option><option value="orange">Orange</option><option value="yellow">Yellow</option></select></label>
+            <label class="setting-row"><span><strong>Logo design</strong><small>Choose the classic or dimensional mark</small></span><select id="setting-logo-style"><option value="classic">Classic</option><option value="3d">3D</option></select></label>
+            <label class="setting-row"><span><strong>Christmas mood</strong><small>Red accent and dark mode, December 1–26</small></span><input class="toggle" type="checkbox" id="setting-christmas-theme"></label>
+            <label class="setting-row"><span><strong>Snowfall</strong><small>Show falling snow during Christmas colors</small></span><input class="toggle" type="checkbox" id="setting-snowfall"></label>
+            <div class="settings-footer"><button class="button button-primary" id="save-branding-settings">Save preferences</button></div>
+          </section>
+          <section class="card settings-card google-card offline-card"><div class="settings-title"><span class="settings-icon google-icon">⌁</span><div><h2>Offline by design</h2><p id="google-status">This device only</p></div></div><p class="card-description">Your local calendar and tasks need no account, server, or internet after installation. Each phone keeps its own data. Google Calendar sync is not included.</p><div id="google-setup" class="google-setup">Install while online once; then open Organization from your Home Screen, even when offline.</div></section>
+          <section class="card settings-card outlook-card">
+              <div class="settings-title"><span class="settings-icon outlook-icon">O</span><div><h2>Outlook invitations</h2><p id="microsoft-status">Not connected</p></div></div>
+              <p class="card-description">Sign in with your own Microsoft account to create Outlook events and email invitations. The app ID is configured once for everyone; you only need to sign in.</p>
+              <div class="google-setup">After the app owner configures it once, you only need to connect your Microsoft account. Your local calendar still works offline; invitations need internet.</div>
+              <p class="outlook-privacy">When you send an invite, the event details and invitee email addresses go to Microsoft and the recipients.</p>
+              <div class="data-actions"><button class="button button-primary" id="microsoft-connect">Connect Outlook</button><button class="button button-quiet" id="microsoft-disconnect" hidden>Sign out</button></div>
+          </section>
+          <section class="card settings-card data-card"><div class="settings-title"><span class="settings-icon">⇄</span><div><h2>Your data</h2><p>Keep a copy, or bring one along.</p></div></div><p class="card-description">Events and tasks are saved in this device’s browser storage. Export a backup before changing or clearing this device.</p><div class="data-actions"><button class="button button-quiet" id="export-data">↓ Export backup</button><button class="button button-quiet" id="import-data">↑ Import backup</button><input id="import-file" type="file" accept="application/json,.json" hidden></div></section>
+          <div class="privacy-note"><span>⌂</span><p><strong>Private by design</strong><br>Your events and tasks stay on this device unless you choose to send an Outlook invitation.</p></div>
         </div>
       </section>
     </main>
@@ -142,6 +155,7 @@
       <label class="field-label">Event name<input name="title" required maxlength="160" placeholder="What are you planning?"></label>
       <div class="field-grid"><label class="field-label">Starts<input name="start" type="datetime-local" required></label><label class="field-label" id="event-end-field">Ends<input name="end" type="datetime-local" required></label></div>
       <div class="field-grid"><label class="field-label">Category<select name="category"><option>Personal</option><option>Work</option><option>Health</option><option>Family</option><option>Reminder</option></select></label><label class="field-label">Repeat<select name="recurrence"><option value="none">Does not repeat</option><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every month</option></select></label></div>
+      <label class="field-label">Invite people by email<input name="attendees" type="text" autocomplete="email" placeholder="name@example.com, another@example.com"><small class="outlook-field-hint" id="event-invite-status">Invitations are sent only after connecting Outlook in Settings.</small></label>
       <label class="field-label">Reminder<select name="reminderOffset"><option value="0">No reminder</option><option value="5">At event time</option><option value="10" selected>10 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option></select></label>
       <label class="field-label">Notes<textarea name="description" rows="2" placeholder="Anything else to remember?"></textarea></label>
       <label class="check-line"><input name="allDay" type="checkbox" id="event-all-day"> All day</label>

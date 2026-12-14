@@ -1,4 +1,4 @@
-const CACHE_NAME = "organization-offline-v3";
+const CACHE_NAME = "organization-offline-v6";
 const APP_SHELL = [
   "./",
   "./styles.css",

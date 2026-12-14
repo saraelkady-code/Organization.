@@ -5,19 +5,40 @@ const app = {
   state: null,
   database: null,
   storageFallback: false,
+  microsoftClient: null,
+  microsoftClientId: null,
+  microsoftRedirectPromise: null,
   activeView: "dashboard",
   calendarMode: "month",
   calendarDate: new Date(),
   taskFilter: "open",
   editing: null,
   remindersSeen: new Set(),
+  pendingAccent: undefined,
+  pendingLogoStyle: undefined,
+  pendingChristmasTheme: undefined,
+  pendingSnowfall: undefined,
 };
 
+const accentPalette = {
+  green: "#218c4b",
+  red: "#c9343a",
+  blue: "#4c84c4",
+  purple: "#7542a5",
+  pink: "#c33f80",
+  orange: "#c45b1a",
+  yellow: "#a87900",
+};
 const categoryColors = {
   Personal: "#7195d8", Work: "#7195d8", Health: "#e3a17b",
   Family: "#72b89d", Reminder: "#73b89b", "Google Calendar": "#4f8dca",
 };
 const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MSAL_SCRIPT_URL = "https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js";
+const MICROSOFT_CLIENT_ID = ""; // Public Application (client) ID; never put a client secret here.
+const OUTLOOK_SCOPES = ["Calendars.ReadWrite"];
+const OUTLOOK_ACCOUNT_KEY = "organization-outlook-account";
+let msalScriptPromise = null;
 
 function localDateKey(date) {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone(), year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
@@ -76,6 +97,19 @@ function toApiDateTime(value) {
 function escaped(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
 }
+function validAccent(value) {
+  return value === "" || Object.prototype.hasOwnProperty.call(accentPalette, value) || (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value));
+}
+function accentName(value, fallback) {
+  if (Object.prototype.hasOwnProperty.call(accentPalette, value)) return value;
+  if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) return fallback;
+  const rgb = value.slice(1).match(/.{2}/g).map((part) => parseInt(part, 16));
+  return Object.entries(accentPalette).reduce((closest, [name, hex]) => {
+    const candidate = hex.slice(1).match(/.{2}/g).map((part) => parseInt(part, 16));
+    const distance = rgb.reduce((sum, channel, index) => sum + (channel - candidate[index]) ** 2, 0);
+    return distance < closest.distance ? { name, distance } : closest;
+  }, { name: fallback, distance: Infinity }).name;
+}
 function colorFor(item) { return item.color || categoryColors[item.category] || "#7195d8"; }
 function sameDay(a, b) { return localDateKey(a) === localDateKey(b); }
 function startOfWeek(date, monday = true) {
@@ -98,6 +132,180 @@ function durationLabel(minutes) {
   return remaining ? `${hours}h ${remaining}m` : `${hours}h`;
 }
 
+function isClientId(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || "").trim());
+}
+
+function normalizeAttendees(value) {
+  const entries = Array.isArray(value) ? value : String(value || "").split(/[,;\n]/);
+  const attendees = [...new Set(entries.map((entry) => String(entry).trim().toLowerCase()).filter(Boolean))];
+  if (attendees.some((email) => !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email))) {
+    throw new Error("Enter valid invitee email addresses, separated by commas or semicolons.");
+  }
+  return attendees;
+}
+
+function microsoftRedirectUri() {
+  return new URL("./", location.href).href;
+}
+
+function loadMsalBrowser() {
+  if (window.msal?.PublicClientApplication) return Promise.resolve(window.msal);
+  if (!msalScriptPromise) {
+    msalScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = MSAL_SCRIPT_URL;
+      script.async = true;
+      script.onload = () => {
+        if (window.msal?.PublicClientApplication) resolve(window.msal);
+        else {
+          msalScriptPromise = null;
+          reject(new Error("Microsoft sign-in did not load correctly. Try again while online."));
+        }
+      };
+      script.onerror = () => {
+        msalScriptPromise = null;
+        reject(new Error("Could not load Microsoft sign-in. Connect to the internet and try again."));
+      };
+      document.head.append(script);
+    });
+  }
+  return msalScriptPromise;
+}
+
+async function getMicrosoftClient() {
+  const clientId = MICROSOFT_CLIENT_ID;
+  if (!isClientId(clientId)) throw new Error("Outlook invitations are not enabled yet. The app owner must configure its Microsoft app ID.");
+  if (app.microsoftClient && app.microsoftClientId === clientId) return app.microsoftClient;
+  if (!window.isSecureContext) throw new Error("Microsoft sign-in needs the secure HTTPS app address.");
+  const msal = await loadMsalBrowser();
+  const client = new msal.PublicClientApplication({
+    auth: {
+      clientId,
+      authority: "https://login.microsoftonline.com/common",
+      redirectUri: microsoftRedirectUri(),
+    },
+    cache: { cacheLocation: "sessionStorage" },
+  });
+  app.microsoftClient = client;
+  app.microsoftClientId = clientId;
+  app.microsoftRedirectPromise = client.handleRedirectPromise();
+  const response = await app.microsoftRedirectPromise;
+  const account = response?.account || client.getActiveAccount() || client.getAllAccounts()[0];
+  if (account) {
+    client.setActiveAccount(account);
+    sessionStorage.setItem(OUTLOOK_ACCOUNT_KEY, account.username || "Microsoft account");
+  }
+  return client;
+}
+
+async function connectMicrosoft() {
+  const client = await getMicrosoftClient();
+  await client.loginRedirect({ scopes: OUTLOOK_SCOPES, prompt: "select_account" });
+}
+
+async function disconnectMicrosoft() {
+  const client = await getMicrosoftClient();
+  const account = client.getActiveAccount() || client.getAllAccounts()[0];
+  sessionStorage.removeItem(OUTLOOK_ACCOUNT_KEY);
+  if (!account) {
+    renderMicrosoftStatus();
+    return;
+  }
+  await client.logoutRedirect({ account, postLogoutRedirectUri: microsoftRedirectUri() });
+}
+
+async function microsoftAccessToken() {
+  const client = await getMicrosoftClient();
+  const account = client.getActiveAccount() || client.getAllAccounts()[0];
+  if (!account) throw new Error("Connect Outlook in Settings before sending an invitation.");
+  try {
+    const result = await client.acquireTokenSilent({ scopes: OUTLOOK_SCOPES, account });
+    return result.accessToken;
+  } catch {
+    throw new Error("Microsoft needs you to sign in again. Reconnect Outlook in Settings, then retry.");
+  }
+}
+
+async function microsoftGraphRequest(path, method, body) {
+  const accessToken = await microsoftAccessToken();
+  let response;
+  try {
+    response = await fetch(`https://graph.microsoft.com/v1.0${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  } catch {
+    throw new Error("Outlook is unavailable. Check your internet connection and try again.");
+  }
+  if (!response.ok) {
+    let detail = "";
+    try { detail = (await response.json()).error?.message || ""; } catch {}
+    throw new Error(detail || `Outlook could not complete the request (HTTP ${response.status}).`);
+  }
+  if (response.status === 204) return null;
+  return response.json();
+}
+
+function outlookDateTime(value, allDay = false) {
+  return allDay ? `${value.slice(0, 10)}T00:00:00` : `${inputDateTime(value)}:00`;
+}
+
+function outlookEventPayload(event) {
+  if (event.recurrence && event.recurrence !== "none" && event.attendees?.length) {
+    throw new Error("Outlook invitations are currently supported for one-time events only.");
+  }
+  const attendees = normalizeAttendees(event.attendees || []);
+  const endDate = event.allDay ? new Date(`${event.end}T12:00:00`) : null;
+  if (endDate) endDate.setDate(endDate.getDate() + 1);
+  return {
+    subject: event.title,
+    body: { contentType: "text", content: event.description || "" },
+    start: { dateTime: outlookDateTime(event.start, event.allDay), timeZone: "W. Europe Standard Time" },
+    end: {
+      dateTime: outlookDateTime(endDate ? localDateKey(endDate) : event.end, event.allDay),
+      timeZone: "W. Europe Standard Time",
+    },
+    isAllDay: Boolean(event.allDay),
+    attendees: attendees.map((address) => ({ emailAddress: { address }, type: "required" })),
+  };
+}
+
+async function saveOutlookEvent(event) {
+  const method = event.outlookEventId ? "PATCH" : "POST";
+  const path = event.outlookEventId
+    ? `/me/events/${encodeURIComponent(event.outlookEventId)}`
+    : "/me/events";
+  const payload = outlookEventPayload(event);
+  if (!event.outlookEventId) payload.transactionId = event.id;
+  return microsoftGraphRequest(path, method, payload);
+}
+
+function renderMicrosoftStatus() {
+  const status = $("#microsoft-status");
+  if (!status) return;
+  const account = sessionStorage.getItem(OUTLOOK_ACCOUNT_KEY);
+  status.textContent = account ? `Connected as ${account}` : "Not connected";
+  $("#microsoft-disconnect").hidden = !account;
+}
+
+async function handleMicrosoftRedirect() {
+  const params = new URLSearchParams(location.search);
+  if (!params.has("code") && !params.has("error")) return;
+  try {
+    await getMicrosoftClient();
+    const account = app.microsoftClient.getActiveAccount() || app.microsoftClient.getAllAccounts()[0];
+    if (account) showToast("Outlook is connected. You can now invite people to events.", "success");
+    else if (params.has("error")) showToast(params.get("error_description") || "Microsoft sign-in was not completed.", "error");
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    history.replaceState({}, document.title, location.pathname);
+    renderMicrosoftStatus();
+  }
+}
+
 async function api(url, options = {}) {
   const method = options.method || "GET";
   const data = options.body ? JSON.parse(options.body) : {};
@@ -116,16 +324,19 @@ async function api(url, options = {}) {
   }
   if (method === "POST" && route[0] === "import") {
     const imported = validateImport(data);
-    app.state = { ...defaultState(), ...imported, settings: { ...defaultState().settings, ...imported.settings }, google: { connected: false } };
+    app.state = { ...defaultState(), ...imported, settings: mergeSettings(imported.settings), google: { connected: false } };
     await saveLocalState();
     return app.state;
   }
   if (method === "POST" && route[0] === "settings") {
-    const allowed = ["theme","timeFormat","timezone","workStart","workEnd","weekStartsMonday","reminders"];
+    const allowed = ["theme","timeFormat","timezone","workStart","workEnd","weekStartsMonday","reminders","accentColor","logoStyle","christmasTheme","snowfall"];
     const settings = { ...state.settings };
     for (const key of allowed) if (key in data) settings[key] = data[key];
     if (!["light","dark"].includes(settings.theme)) throw new Error("Theme must be light or dark.");
     if (!["12","24"].includes(settings.timeFormat)) throw new Error("Time format must be 12 or 24.");
+    if (!validAccent(settings.accentColor)) throw new Error("Choose one of the available theme colors.");
+    if (!["classic","3d"].includes(settings.logoStyle)) throw new Error("Choose a logo design.");
+    if (typeof settings.christmasTheme !== "boolean" || typeof settings.snowfall !== "boolean") throw new Error("Seasonal settings must be enabled or disabled.");
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(settings.workStart) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(settings.workEnd)) {
       throw new Error("Working hours must use valid 24-hour times.");
     }
@@ -165,6 +376,10 @@ async function api(url, options = {}) {
     const collection = state[route[0]];
     const index = collection.findIndex((item) => item.id === decodeURIComponent(route[1]));
     if (index < 0) throw new Error("Item not found.");
+    const item = collection[index];
+    if (route[0] === "events" && item.outlookEventId) {
+      await microsoftGraphRequest(`/me/events/${encodeURIComponent(item.outlookEventId)}`, "DELETE");
+    }
     collection.splice(index, 1);
     await saveLocalState();
     return { ok: true };
@@ -179,9 +394,16 @@ function defaultState() {
     settings: {
       theme: "light", timeFormat: "24", timezone: "Europe/Berlin",
       workStart: "09:00", workEnd: "17:00", weekStartsMonday: true, reminders: true,
+      accentColor: "", logoStyle: "classic", christmasTheme: true, snowfall: true,
     },
     google: { connected: false },
   };
+}
+
+function mergeSettings(saved = {}) {
+  const settings = { ...defaultState().settings, ...saved };
+  delete settings.logo;
+  return settings;
 }
 
 function openLocalDatabase() {
@@ -209,13 +431,13 @@ async function loadLocalState() {
   try {
     app.database = await openLocalDatabase();
     const saved = await readWorkspace(app.database);
-    if (saved) return { ...defaultState(), ...saved, settings: { ...defaultState().settings, ...saved.settings }, google: { connected: false } };
+    if (saved) return { ...defaultState(), ...saved, settings: mergeSettings(saved.settings), google: { connected: false } };
   } catch (error) {
     console.warn("IndexedDB unavailable; using local browser storage instead.", error);
     app.storageFallback = true;
     try {
       const saved = JSON.parse(localStorage.getItem("organization-workspace") || "null");
-      if (saved) return { ...defaultState(), ...saved, settings: { ...defaultState().settings, ...saved.settings }, google: { connected: false } };
+      if (saved) return { ...defaultState(), ...saved, settings: mergeSettings(saved.settings), google: { connected: false } };
     } catch (fallbackError) {
       throw new Error(`Could not access local app storage: ${fallbackError.message}`);
     }
@@ -226,7 +448,7 @@ async function loadLocalState() {
     const response = await fetch(new URL("./api/state", location.href), { cache: "no-store" });
     if (response.ok && (response.headers.get("content-type") || "").includes("application/json")) {
       const legacy = await response.json();
-      state = { ...state, ...legacy, settings: { ...state.settings, ...legacy.settings }, google: { connected: false } };
+      state = { ...state, ...legacy, settings: mergeSettings(legacy.settings), google: { connected: false } };
     }
   } catch {
     // On static hosting the API is absent; the offline workspace starts with an empty local calendar.
@@ -273,6 +495,7 @@ function normalizeLocalEvent(payload, existing = {}) {
   event.color = String(event.color || categoryColors[event.category] || "#7195d8");
   event.description = String(event.description || "").slice(0, 2000);
   event.recurrence = ["none","daily","weekly","monthly"].includes(event.recurrence) ? event.recurrence : "none";
+  event.attendees = normalizeAttendees(event.attendees || []);
   if (event.reminder && !Number.isFinite(Date.parse(event.reminder))) throw new Error("Enter a valid reminder time.");
   event.reminder = event.reminder ? new Date(event.reminder).toISOString() : null;
   return event;
@@ -345,8 +568,10 @@ function validateImport(data) {
   const state = defaultState();
   state.events = data.events.map((event) => ({ ...normalizeLocalEvent(event), id: event.id || createId() }));
   state.tasks = data.tasks.map((task) => ({ ...normalizeLocalTask(task), id: task.id || createId() }));
-  if (data.settings && typeof data.settings === "object") state.settings = { ...state.settings, ...data.settings };
+  if (data.settings && typeof data.settings === "object") state.settings = mergeSettings(data.settings);
   if (!["light","dark"].includes(state.settings.theme) || !["12","24"].includes(state.settings.timeFormat)) throw new Error("Backup contains unsupported appearance settings.");
+  if (!validAccent(state.settings.accentColor) || !["classic","3d"].includes(state.settings.logoStyle)) throw new Error("Backup contains unsupported branding settings.");
+  if (typeof state.settings.christmasTheme !== "boolean" || typeof state.settings.snowfall !== "boolean") throw new Error("Backup contains unsupported seasonal settings.");
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(state.settings.workStart) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(state.settings.workEnd)) throw new Error("Backup contains invalid working hours.");
   return state;
 }
@@ -441,8 +666,31 @@ function showToast(message, kind = "") {
 }
 async function refreshState() {
   app.state = await api("/api/state");
-  document.body.classList.toggle("dark", app.state.settings.theme === "dark");
+  applyAppearance();
   renderAll();
+}
+
+function isChristmasThemeActive(settings = app.state.settings, enabled = app.pendingChristmasTheme ?? settings.christmasTheme) {
+  const dateParts = Object.fromEntries(new Intl.DateTimeFormat("en", {
+    timeZone: settings.timezone || "Europe/Berlin", month: "numeric", day: "numeric",
+  }).formatToParts(new Date()).map((part) => [part.type, part.value]));
+  return Number(dateParts.month) === 12 && Number(dateParts.day) <= 26 && enabled !== false;
+}
+
+function applyAppearance() {
+  const settings = app.state.settings;
+  const christmasTheme = isChristmasThemeActive(settings);
+  const preferredAccent = app.pendingAccent ?? settings.accentColor;
+  const defaultAccent = christmasTheme ? "red" : "blue";
+  const accent = accentPalette[accentName(preferredAccent, defaultAccent)];
+  const snowfall = app.pendingSnowfall ?? settings.snowfall;
+  const logoStyle = app.pendingLogoStyle ?? settings.logoStyle;
+  document.body.classList.toggle("dark", settings.theme === "dark" || christmasTheme);
+  document.body.classList.toggle("christmas-theme", christmasTheme);
+  document.body.classList.toggle("snowing", christmasTheme && snowfall !== false);
+  document.body.classList.toggle("logo-3d", logoStyle === "3d");
+  document.documentElement.style.setProperty("--accent", accent);
+  document.querySelector('meta[name="theme-color"]').content = accent;
 }
 
 function navigate(view) {
@@ -695,12 +943,18 @@ function renderAll() {
 function renderSettings() {
   const settings = app.state.settings;
   $("#setting-theme").value = settings.theme || "light";
+  const defaultAccent = isChristmasThemeActive(settings) ? "red" : "blue";
+  $("#setting-accent-color").value = accentName(app.pendingAccent ?? settings.accentColor, defaultAccent);
+  $("#setting-logo-style").value = app.pendingLogoStyle ?? settings.logoStyle ?? "classic";
+  $("#setting-christmas-theme").checked = settings.christmasTheme !== false;
+  $("#setting-snowfall").checked = settings.snowfall !== false;
   $("#setting-format").value = settings.timeFormat || "24";
   $("#setting-timezone").value = settings.timezone || "Europe/Berlin";
   $("#setting-work-start").value = settings.workStart || "09:00";
   $("#setting-work-end").value = settings.workEnd || "17:00";
   $("#setting-week-start").checked = Boolean(settings.weekStartsMonday);
   $("#setting-reminders").checked = settings.reminders !== false;
+  renderMicrosoftStatus();
 }
 function renderAssistantSummary() {
   $("#assistant-free-time").textContent = durationLabel(freeMinutesToday());
@@ -748,8 +1002,14 @@ function showModal(type, item = null) {
       $("#event-fields [name=category]").value = item.category || "Personal";
       $("#event-fields [name=recurrence]").value = item.recurrence || "none";
       $("#event-fields [name=description]").value = item.description || "";
+      $("#event-fields [name=attendees]").value = (item.attendees || []).join(", ");
       $("#event-fields [name=reminderOffset]").value = item.reminder ? String(Math.max(0,Math.round((parseDate(item.start)-parseDate(item.reminder))/60000))) : "0";
     }
+    $("#event-invite-status").textContent = item?.outlookEventId
+      ? "This event is linked to Outlook. Saving changes updates it there."
+      : item?.attendees?.length
+        ? "These invitees are saved locally; Outlook has not confirmed an invitation."
+        : "Invitations are sent only after connecting Outlook in Settings.";
   }
   $("#modal-backdrop").hidden = false;
   window.setTimeout(() => $(`#${isTask ? "task-fields" : "event-fields"} [name=title]`).focus(), 40);
@@ -784,6 +1044,7 @@ async function submitItem(event) {
   const values = Object.fromEntries(form.entries());
   try {
     let result;
+    let eventToSync = null;
     if (isTask) {
       const due = values.due ? toApiDateTime(values.due) : null;
       const reminder = reminderAt(due, values.reminderOffset);
@@ -801,13 +1062,40 @@ async function submitItem(event) {
       const start = allDay ? values.start : toApiDateTime(values.start);
       const end = allDay ? values.end : toApiDateTime(values.end);
       const reminder = reminderAt(start, values.reminderOffset);
-      const payload = { title: values.title, start, end, allDay, category: values.category, recurrence: values.recurrence, description: values.description, reminder };
+      const attendees = normalizeAttendees(values.attendees || "");
+      const payload = {
+        title: values.title, start, end, allDay, category: values.category, recurrence: values.recurrence,
+        description: values.description, reminder, attendees,
+      };
       const url = app.editing ? `/api/events/${encodeURIComponent(app.editing.id)}` : "/api/events";
       result = await api(url, { method: app.editing ? "PUT" : "POST", body: JSON.stringify(payload) });
+      eventToSync = result.event || result.item;
       if (result.conflicts?.length) showToast(`Saved. This overlaps ${result.conflicts.join(", ")}.`, "error");
     }
     closeModal();
     await refreshState();
+    if (!isTask && (eventToSync.attendees.length || eventToSync.outlookEventId)) {
+      let outlookEvent;
+      try {
+        outlookEvent = await saveOutlookEvent(eventToSync);
+      } catch (error) {
+        showToast(`Event saved on this device, but Outlook could not confirm sending the invitation: ${error.message} Edit the event to retry.`, "error");
+        return;
+      }
+      if (!eventToSync.outlookEventId && !outlookEvent?.id) {
+        showToast("Outlook may have sent the invitation, but Organization could not confirm it. Check your Outlook calendar before retrying.", "error");
+        return;
+      }
+      try {
+        const updated = { ...eventToSync, outlookEventId: outlookEvent.id || eventToSync.outlookEventId, outlookStatus: "sent" };
+        await api(`/api/events/${encodeURIComponent(eventToSync.id)}`, { method: "PUT", body: JSON.stringify(updated) });
+        await refreshState();
+        showToast("Event saved and Outlook invitation sent.", "success");
+      } catch (error) {
+        showToast(`Outlook sent the invitation, but Organization could not save its Outlook link locally: ${error.message} Do not retry; the invite was sent.`, "error");
+      }
+      return;
+    }
     showToast(`${isTask ? "Task" : "Event"} ${wasEditing ? "updated" : "saved"}.`, "success");
   } catch (error) { showToast(error.message, "error"); }
 }
@@ -889,11 +1177,19 @@ async function saveSettings() {
     workEnd: $("#setting-work-end").value,
     weekStartsMonday: $("#setting-week-start").checked,
     reminders: $("#setting-reminders").checked,
+    accentColor: app.pendingAccent ?? app.state.settings.accentColor ?? "",
+    logoStyle: app.pendingLogoStyle ?? app.state.settings.logoStyle ?? "classic",
+    christmasTheme: $("#setting-christmas-theme").checked,
+    snowfall: $("#setting-snowfall").checked,
   };
   if (settings.workStart >= settings.workEnd) return showToast("Working hours must end after they start.", "error");
   try {
     app.state.settings = await api("/api/settings", { method: "POST", body: JSON.stringify(settings) });
-    document.body.classList.toggle("dark", settings.theme === "dark");
+    app.pendingAccent = undefined;
+    app.pendingLogoStyle = undefined;
+    app.pendingChristmasTheme = undefined;
+    app.pendingSnowfall = undefined;
+    applyAppearance();
     renderAll();
     $("#settings-saved").textContent = "Saved";
     window.setTimeout(() => { $("#settings-saved").textContent = ""; }, 2200);
@@ -901,6 +1197,12 @@ async function saveSettings() {
       const permission = await Notification.requestPermission();
       if (permission === "granted") showToast("Browser reminders are ready.", "success");
     }
+  } catch (error) { showToast(error.message, "error"); }
+}
+
+async function startMicrosoftConnect() {
+  try {
+    await connectMicrosoft();
   } catch (error) { showToast(error.message, "error"); }
 }
 
@@ -957,7 +1259,7 @@ function bindEvents() {
   $$("[data-go]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.go)));
   $("#theme-toggle").addEventListener("click", async () => {
     const theme = app.state.settings.theme === "dark" ? "light" : "dark";
-    try { app.state.settings = await api("/api/settings", { method: "POST", body: JSON.stringify({ theme }) }); document.body.classList.toggle("dark", theme === "dark"); renderAll(); }
+    try { app.state.settings = await api("/api/settings", { method: "POST", body: JSON.stringify({ theme }) }); applyAppearance(); renderAll(); }
     catch (error) { showToast(error.message, "error"); }
   });
   $("#top-create").addEventListener("click", () => showModal("event"));
@@ -1004,6 +1306,29 @@ function bindEvents() {
     } else { organizeTasks(); }
   }));
   $("#save-settings").addEventListener("click", saveSettings);
+  $("#save-branding-settings").addEventListener("click", saveSettings);
+  $("#setting-accent-color").addEventListener("change", (event) => {
+    app.pendingAccent = event.target.value;
+    applyAppearance();
+  });
+  $("#setting-logo-style").addEventListener("change", (event) => {
+    app.pendingLogoStyle = event.target.value;
+    applyAppearance();
+  });
+  $("#setting-christmas-theme").addEventListener("change", (event) => {
+    app.pendingChristmasTheme = event.target.checked;
+    applyAppearance();
+    if (!app.pendingAccent && !app.state.settings.accentColor) $("#setting-accent-color").value = isChristmasThemeActive() ? "red" : "blue";
+  });
+  $("#setting-snowfall").addEventListener("change", (event) => {
+    app.pendingSnowfall = event.target.checked;
+    applyAppearance();
+  });
+  $("#microsoft-connect").addEventListener("click", startMicrosoftConnect);
+  $("#microsoft-disconnect").addEventListener("click", async () => {
+    try { await disconnectMicrosoft(); }
+    catch (error) { showToast(error.message, "error"); }
+  });
   $("#export-data").addEventListener("click", exportData);
   $("#import-data").addEventListener("click", () => $("#import-file").click());
   $("#import-file").addEventListener("change", (event) => importData(event.target.files[0]));
@@ -1017,6 +1342,7 @@ async function init() {
     app.state = await loadLocalState();
     await refreshState();
     await checkGoogleStatus();
+    await handleMicrosoftRedirect();
     window.setInterval(renderClock, 30000);
     window.setInterval(checkReminders, 30000);
     checkReminders();

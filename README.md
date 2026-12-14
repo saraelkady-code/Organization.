@@ -51,6 +51,23 @@ After that, the app can be opened without internet and your laptop can be off. I
 - If Safari website data or the installed app is deleted, its local data may be lost. Keep a backup.
 - Google Calendar sync is not included in this offline edition. iPhone reminders may not appear while the app is closed.
 
+In **Settings → Branding & season**, choose from seven accent colors and two versions of the built-in logo. Christmas mood and snowfall are enabled by default from December 1 through 26; Christmas mood also forces dark mode. Turn either seasonal effect off in Settings. These preferences are stored on this device and included in exported backups.
+
+## Optional: Outlook invitations
+
+Outlook invitations are sent directly from the signed-in Microsoft account. There is no shared app database or paid hosting service: Organization keeps its own events locally, and Microsoft Graph creates the Outlook event and sends the invite when you add email addresses. The invitee needs internet to receive/respond. Sending an invite shares that event’s title, time, notes, and attendee addresses with Microsoft and the recipients. All-day and one-time events are supported; recurring Outlook invitations are not.
+
+An adult configures the Microsoft app once for the published website. The **Application (client) ID** is a public identifier that goes in `MICROSOFT_CLIENT_ID` near the top of `app.js`; ordinary users will not need to find or enter it. All users then sign in with their own Microsoft account, and invitations are created in the signed-in person’s Outlook calendar.
+
+1. Sign in to the [Microsoft Entra admin center](https://entra.microsoft.com) with an account allowed to register apps. If sign-in says the personal account is not part of a tenant, stop and ask an adult to use an existing tenant/account; do not buy a subscription just for this app.
+2. Open **Identity → Applications → App registrations → New registration**.
+3. Give it a name such as `Organization`. Choose **Accounts in any organizational directory and personal Microsoft accounts**, then register it.
+4. Copy the **Application (client) ID** into `MICROSOFT_CLIENT_ID` in `app.js`. Open **Authentication → Add a platform → Single-page application (SPA)** and add this exact redirect URI: `https://saraelkady-code.github.io/Organization./`. Do not add a client secret.
+5. Open **API permissions → Add a permission → Microsoft Graph → Delegated permissions** and add `Calendars.ReadWrite`.
+6. Publish the updated app. On each device, open **Settings → Outlook invitations**, press **Connect Outlook**, and sign in with that person’s own Microsoft account. While creating an event, enter invitee addresses separated by commas or semicolons.
+
+App registration and normal Microsoft Graph calendar requests do not need a database or paid server. Microsoft may still apply account, tenant, or verification requirements when registering the app; that is separate from the app itself. The client ID is public and visible in the website code; never put a client secret, password, or access token there.
+
 ## Run on your computer
 
 For testing only, open this folder in PowerShell and run:
