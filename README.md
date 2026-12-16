@@ -51,7 +51,7 @@ After that, the app can be opened without internet and your laptop can be off. I
 - If Safari website data or the installed app is deleted, its local data may be lost. Keep a backup.
 - Google Calendar sync is not included in this offline edition. iPhone reminders may not appear while the app is closed.
 
-In **Settings → Branding & season**, choose from seven accent colors and two versions of the built-in logo. Christmas mood and snowfall are enabled by default from December 1 through 26; Christmas mood also forces dark mode. Turn either seasonal effect off in Settings. These preferences are stored on this device and included in exported backups.
+In **Settings → Branding & season**, choose from seven accent colors and five built-in calendar logo designs. On iPhone, the selected color and logo style are used for the Home Screen icon the next time you add the app. To update an icon already installed, remove Organization from the Home Screen and add it again from Safari. Christmas mood is enabled by default from December 1 through 26 and forces dark mode while active. This preference is stored on this device and included in exported backups.
 
 ## Optional: Outlook invitations
 

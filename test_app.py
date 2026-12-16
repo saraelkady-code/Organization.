@@ -1,10 +1,25 @@
+import json
+import tempfile
 import unittest
 from datetime import datetime, timedelta
+from pathlib import Path
+from unittest.mock import patch
 
 import app
 
 
 class OrganizationSchedulingTests(unittest.TestCase):
+    def test_load_state_removes_legacy_snowfall_setting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            data_file = data_dir / "organization.json"
+            data_file.write_text(json.dumps({"settings": {"snowfall": True}}), encoding="utf-8")
+
+            with patch.object(app, "DATA_DIR", data_dir), patch.object(app, "DATA_FILE", data_file):
+                state = app.load_state()
+
+        self.assertNotIn("snowfall", state["settings"])
+
     def test_conflict_detection_reports_overlapping_event(self):
         state = app.default_state()
         state["events"].append(app.normalize_event({

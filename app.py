@@ -78,7 +78,6 @@ def default_state():
             "accentColor": "",
             "logoStyle": "classic",
             "christmasTheme": True,
-            "snowfall": True,
         },
         "google": {"connected": False},
     }
@@ -97,6 +96,7 @@ def load_state():
         base.update({key: data[key] for key in ("events", "tasks", "settings", "google") if key in data})
         base["settings"] = {**default_state()["settings"], **base.get("settings", {})}
         base["settings"].pop("logo", None)
+        base["settings"].pop("snowfall", None)
         base["google"] = {"connected": False, **base.get("google", {})}
         return base
     except (OSError, json.JSONDecodeError):
@@ -659,7 +659,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/settings":
                 with LOCK:
                     state = load_state()
-                    allowed = {"theme", "timeFormat", "timezone", "workStart", "workEnd", "weekStartsMonday", "reminders", "accentColor", "logoStyle", "christmasTheme", "snowfall"}
+                    allowed = {"theme", "timeFormat", "timezone", "workStart", "workEnd", "weekStartsMonday", "reminders", "accentColor", "logoStyle", "christmasTheme"}
                     state["settings"].update({key: value for key, value in data.items() if key in allowed})
                     if state["settings"]["theme"] not in ("light", "dark"):
                         raise ValueError("Theme must be light or dark.")
@@ -668,10 +668,10 @@ class Handler(BaseHTTPRequestHandler):
                     accent_color = state["settings"]["accentColor"]
                     if not isinstance(accent_color, str) or (accent_color and accent_color not in {"green", "red", "blue", "purple", "pink", "orange", "yellow"} and not re.fullmatch(r"#[0-9a-fA-F]{6}", accent_color)):
                         raise ValueError("Choose one of the available theme colors.")
-                    if state["settings"]["logoStyle"] not in ("classic", "3d"):
+                    if state["settings"]["logoStyle"] not in ("classic", "3d", "grid", "agenda", "checklist"):
                         raise ValueError("Choose a logo design.")
-                    if type(state["settings"]["christmasTheme"]) is not bool or type(state["settings"]["snowfall"]) is not bool:
-                        raise ValueError("Seasonal settings must be enabled or disabled.")
+                    if type(state["settings"]["christmasTheme"]) is not bool:
+                        raise ValueError("Christmas mood must be enabled or disabled.")
                     for field in ("workStart", "workEnd"):
                         datetime.strptime(state["settings"][field], "%H:%M")
                     save_state(state)

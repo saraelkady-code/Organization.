@@ -17,7 +17,7 @@ const app = {
   pendingAccent: undefined,
   pendingLogoStyle: undefined,
   pendingChristmasTheme: undefined,
-  pendingSnowfall: undefined,
+  homeIconRenderId: 0,
 };
 
 const accentPalette = {
@@ -29,6 +29,7 @@ const accentPalette = {
   orange: "#c45b1a",
   yellow: "#a87900",
 };
+const logoDesigns = ["classic", "3d", "grid", "agenda", "checklist"];
 const categoryColors = {
   Personal: "#7195d8", Work: "#7195d8", Health: "#e3a17b",
   Family: "#72b89d", Reminder: "#73b89b", "Google Calendar": "#4f8dca",
@@ -329,14 +330,14 @@ async function api(url, options = {}) {
     return app.state;
   }
   if (method === "POST" && route[0] === "settings") {
-    const allowed = ["theme","timeFormat","timezone","workStart","workEnd","weekStartsMonday","reminders","accentColor","logoStyle","christmasTheme","snowfall"];
+    const allowed = ["theme","timeFormat","timezone","workStart","workEnd","weekStartsMonday","reminders","accentColor","logoStyle","christmasTheme"];
     const settings = { ...state.settings };
     for (const key of allowed) if (key in data) settings[key] = data[key];
     if (!["light","dark"].includes(settings.theme)) throw new Error("Theme must be light or dark.");
     if (!["12","24"].includes(settings.timeFormat)) throw new Error("Time format must be 12 or 24.");
     if (!validAccent(settings.accentColor)) throw new Error("Choose one of the available theme colors.");
-    if (!["classic","3d"].includes(settings.logoStyle)) throw new Error("Choose a logo design.");
-    if (typeof settings.christmasTheme !== "boolean" || typeof settings.snowfall !== "boolean") throw new Error("Seasonal settings must be enabled or disabled.");
+    if (!logoDesigns.includes(settings.logoStyle)) throw new Error("Choose a logo design.");
+    if (typeof settings.christmasTheme !== "boolean") throw new Error("Christmas mood must be enabled or disabled.");
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(settings.workStart) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(settings.workEnd)) {
       throw new Error("Working hours must use valid 24-hour times.");
     }
@@ -394,7 +395,7 @@ function defaultState() {
     settings: {
       theme: "light", timeFormat: "24", timezone: "Europe/Berlin",
       workStart: "09:00", workEnd: "17:00", weekStartsMonday: true, reminders: true,
-      accentColor: "", logoStyle: "classic", christmasTheme: true, snowfall: true,
+      accentColor: "", logoStyle: "classic", christmasTheme: true,
     },
     google: { connected: false },
   };
@@ -403,6 +404,7 @@ function defaultState() {
 function mergeSettings(saved = {}) {
   const settings = { ...defaultState().settings, ...saved };
   delete settings.logo;
+  delete settings.snowfall;
   return settings;
 }
 
@@ -570,8 +572,8 @@ function validateImport(data) {
   state.tasks = data.tasks.map((task) => ({ ...normalizeLocalTask(task), id: task.id || createId() }));
   if (data.settings && typeof data.settings === "object") state.settings = mergeSettings(data.settings);
   if (!["light","dark"].includes(state.settings.theme) || !["12","24"].includes(state.settings.timeFormat)) throw new Error("Backup contains unsupported appearance settings.");
-  if (!validAccent(state.settings.accentColor) || !["classic","3d"].includes(state.settings.logoStyle)) throw new Error("Backup contains unsupported branding settings.");
-  if (typeof state.settings.christmasTheme !== "boolean" || typeof state.settings.snowfall !== "boolean") throw new Error("Backup contains unsupported seasonal settings.");
+  if (!validAccent(state.settings.accentColor) || !logoDesigns.includes(state.settings.logoStyle)) throw new Error("Backup contains unsupported branding settings.");
+  if (typeof state.settings.christmasTheme !== "boolean") throw new Error("Backup contains unsupported seasonal settings.");
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(state.settings.workStart) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(state.settings.workEnd)) throw new Error("Backup contains invalid working hours.");
   return state;
 }
@@ -677,20 +679,70 @@ function isChristmasThemeActive(settings = app.state.settings, enabled = app.pen
   return Number(dateParts.month) === 12 && Number(dateParts.day) <= 26 && enabled !== false;
 }
 
+function logoShape(design, accent = "var(--accent)") {
+  if (design === "grid") {
+    return '<rect x="4" y="6" width="24" height="22" rx="6"/><path d="M10 3v6M22 3v6M4 13h24"/><rect x="9" y="17" width="4" height="4" rx="1"/><rect x="16" y="17" width="4" height="4" rx="1"/><rect x="9" y="23" width="4" height="3" rx="1"/><rect x="16" y="23" width="4" height="3" rx="1"/>';
+  }
+  if (design === "agenda") {
+    return `<rect x="4" y="6" width="24" height="22" rx="6"/><path d="M10 3v6M22 3v6M4 13h24M9 18h6M9 23h5"/><circle cx="22" cy="22" r="6" fill="${accent}"/><path d="M22 18v4l2 1"/>`;
+  }
+  if (design === "checklist") {
+    return '<rect x="4" y="6" width="24" height="22" rx="6"/><path d="M10 3v6M22 3v6M4 13h24M9 18l1.5 1.5 2-3M16 18h8M9 23l1.5 1.5 2-3M16 23h8"/>';
+  }
+  return '<rect x="4" y="6" width="24" height="22" rx="7"/><path d="M10 3v6M22 3v6M4 13h24M11 19h3M18 19h3M11 23h3"/>';
+}
+
+function renderBrandLogo(design) {
+  const shape = logoShape(design === "3d" ? "classic" : design);
+  $$(".brand-mark").forEach((mark) => {
+    mark.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${shape}</svg>`;
+  });
+}
+
 function applyAppearance() {
   const settings = app.state.settings;
   const christmasTheme = isChristmasThemeActive(settings);
   const preferredAccent = app.pendingAccent ?? settings.accentColor;
   const defaultAccent = christmasTheme ? "red" : "blue";
   const accent = accentPalette[accentName(preferredAccent, defaultAccent)];
-  const snowfall = app.pendingSnowfall ?? settings.snowfall;
   const logoStyle = app.pendingLogoStyle ?? settings.logoStyle;
   document.body.classList.toggle("dark", settings.theme === "dark" || christmasTheme);
   document.body.classList.toggle("christmas-theme", christmasTheme);
-  document.body.classList.toggle("snowing", christmasTheme && snowfall !== false);
   document.body.classList.toggle("logo-3d", logoStyle === "3d");
+  renderBrandLogo(logoStyle);
   document.documentElement.style.setProperty("--accent", accent);
   document.querySelector('meta[name="theme-color"]').content = accent;
+  updateHomeScreenIcon(accent, logoStyle);
+}
+
+function updateHomeScreenIcon(accent, logoStyle) {
+  const link = $('link[rel="apple-touch-icon"]');
+  if (!link) return;
+  const renderId = ++app.homeIconRenderId;
+  const gradient = logoStyle === "3d"
+    ? `<stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".22" stop-color="${accent}" stop-opacity="1"/><stop offset=".72" stop-color="${accent}"/><stop offset="1" stop-color="#20202a"/>`
+    : `<stop offset="0" stop-color="${accent}" stop-opacity=".72"/><stop offset="1" stop-color="${accent}"/>`;
+  const bevel = logoStyle === "3d" ? '<rect x="5" y="5" width="118" height="118" rx="30" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="3"/>' : "";
+  const shape = logoShape(logoStyle === "3d" ? "classic" : logoStyle, accent);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">${gradient}</linearGradient></defs><rect width="128" height="128" rx="31" fill="url(#bg)"/>${bevel}<g transform="scale(4)" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="${logoStyle === "3d" ? 2 : 1.8}">${shape}</g></svg>`;
+  const image = new Image();
+  image.onload = () => {
+    if (renderId !== app.homeIconRenderId) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 180;
+    canvas.height = 180;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      console.error("Could not prepare the personalized iPhone Home Screen icon.");
+      return;
+    }
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    link.href = canvas.toDataURL("image/png");
+  };
+  image.onerror = () => {
+    if (renderId === app.homeIconRenderId) console.error("Could not render the personalized iPhone Home Screen icon.");
+  };
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 function navigate(view) {
@@ -947,7 +999,6 @@ function renderSettings() {
   $("#setting-accent-color").value = accentName(app.pendingAccent ?? settings.accentColor, defaultAccent);
   $("#setting-logo-style").value = app.pendingLogoStyle ?? settings.logoStyle ?? "classic";
   $("#setting-christmas-theme").checked = settings.christmasTheme !== false;
-  $("#setting-snowfall").checked = settings.snowfall !== false;
   $("#setting-format").value = settings.timeFormat || "24";
   $("#setting-timezone").value = settings.timezone || "Europe/Berlin";
   $("#setting-work-start").value = settings.workStart || "09:00";
@@ -1180,7 +1231,6 @@ async function saveSettings() {
     accentColor: app.pendingAccent ?? app.state.settings.accentColor ?? "",
     logoStyle: app.pendingLogoStyle ?? app.state.settings.logoStyle ?? "classic",
     christmasTheme: $("#setting-christmas-theme").checked,
-    snowfall: $("#setting-snowfall").checked,
   };
   if (settings.workStart >= settings.workEnd) return showToast("Working hours must end after they start.", "error");
   try {
@@ -1188,7 +1238,6 @@ async function saveSettings() {
     app.pendingAccent = undefined;
     app.pendingLogoStyle = undefined;
     app.pendingChristmasTheme = undefined;
-    app.pendingSnowfall = undefined;
     applyAppearance();
     renderAll();
     $("#settings-saved").textContent = "Saved";
@@ -1319,10 +1368,6 @@ function bindEvents() {
     app.pendingChristmasTheme = event.target.checked;
     applyAppearance();
     if (!app.pendingAccent && !app.state.settings.accentColor) $("#setting-accent-color").value = isChristmasThemeActive() ? "red" : "blue";
-  });
-  $("#setting-snowfall").addEventListener("change", (event) => {
-    app.pendingSnowfall = event.target.checked;
-    applyAppearance();
   });
   $("#microsoft-connect").addEventListener("click", startMicrosoftConnect);
   $("#microsoft-disconnect").addEventListener("click", async () => {

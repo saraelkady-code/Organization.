@@ -8,7 +8,7 @@
   <title>Organization — Make room for what matters</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icon-192.png">
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -130,9 +130,8 @@
           <section class="card settings-card branding-card">
             <div class="settings-title"><span class="settings-icon">✦</span><div><h2>Branding & season</h2><p>Make this space feel like yours.</p></div></div>
             <label class="setting-row"><span><strong>Theme color</strong><small>Choose a workspace accent</small></span><select id="setting-accent-color" aria-label="Theme color"><option value="green">Green</option><option value="red">Red</option><option value="blue">Blue</option><option value="purple">Purple</option><option value="pink">Pink</option><option value="orange">Orange</option><option value="yellow">Yellow</option></select></label>
-            <label class="setting-row"><span><strong>Logo design</strong><small>Choose the classic or dimensional mark</small></span><select id="setting-logo-style"><option value="classic">Classic</option><option value="3d">3D</option></select></label>
+            <label class="setting-row"><span><strong>Logo design</strong><small>Choose a calendar style for your workspace and iPhone icon</small></span><select id="setting-logo-style"><option value="classic">Classic calendar</option><option value="3d">3D calendar</option><option value="grid">Month grid</option><option value="agenda">Agenda clock</option><option value="checklist">Planner check</option></select></label>
             <label class="setting-row"><span><strong>Christmas mood</strong><small>Red accent and dark mode, December 1–26</small></span><input class="toggle" type="checkbox" id="setting-christmas-theme"></label>
-            <label class="setting-row"><span><strong>Snowfall</strong><small>Show falling snow during Christmas colors</small></span><input class="toggle" type="checkbox" id="setting-snowfall"></label>
             <div class="settings-footer"><button class="button button-primary" id="save-branding-settings">Save preferences</button></div>
           </section>
           <section class="card settings-card google-card offline-card"><div class="settings-title"><span class="settings-icon google-icon">⌁</span><div><h2>Offline by design</h2><p id="google-status">This device only</p></div></div><p class="card-description">Your local calendar and tasks need no account, server, or internet after installation. Each phone keeps its own data. Google Calendar sync is not included.</p><div id="google-setup" class="google-setup">Install while online once; then open Organization from your Home Screen, even when offline.</div></section>
