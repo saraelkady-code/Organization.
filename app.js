@@ -699,6 +699,23 @@ function renderBrandLogo(design) {
   });
 }
 
+function initializeSnowfall() {
+  const snowfall = $("#snowfall");
+  if (snowfall.childElementCount) return;
+  const flakes = Array.from({ length: 24 }, (_, index) => {
+    const flake = document.createElement("span");
+    flake.textContent = "❄︎";
+    flake.style.setProperty("--flake-left", `${(index * 37) % 100}%`);
+    flake.style.setProperty("--flake-delay", `${-((index * 11) % 20)}s`);
+    flake.style.setProperty("--flake-duration", `${10 + ((index * 7) % 11)}s`);
+    flake.style.setProperty("--flake-size", `${10 + ((index * 13) % 14)}px`);
+    flake.style.setProperty("--flake-index", index);
+    flake.style.opacity = String(0.45 + (index % 5) * 0.1);
+    return flake;
+  });
+  snowfall.append(...flakes);
+}
+
 function applyAppearance() {
   const settings = app.state.settings;
   const christmasTheme = isChristmasThemeActive(settings);
@@ -706,7 +723,8 @@ function applyAppearance() {
   const defaultAccent = christmasTheme ? "red" : "blue";
   const accent = accentPalette[accentName(preferredAccent, defaultAccent)];
   const logoStyle = app.pendingLogoStyle ?? settings.logoStyle;
-  document.body.classList.toggle("dark", settings.theme === "dark" || christmasTheme);
+  initializeSnowfall();
+  document.body.classList.toggle("dark", settings.theme === "dark");
   document.body.classList.toggle("christmas-theme", christmasTheme);
   document.body.classList.toggle("logo-3d", logoStyle === "3d");
   renderBrandLogo(logoStyle);

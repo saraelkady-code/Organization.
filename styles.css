@@ -256,6 +256,11 @@ button { cursor: pointer; }
 .toast { max-width: min(380px,calc(100vw - 32px)); padding: 12px 15px; border: 1px solid rgba(255,255,255,.8); border-radius: 12px; background: rgba(40,42,58,.92); box-shadow: 0 8px 25px rgba(25,25,40,.16); color: #fff; font-size: 11px; animation: appear .2s ease; }
 .toast.error { background: rgba(150,68,70,.95); }.toast.success { background: rgba(58,119,96,.96); }
 .mobile-nav-scrim { display: none; }
+.snowfall { display: none; position: fixed; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; }
+body.christmas-theme .snowfall { display: block; }
+.snowfall span { position: absolute; top: -12vh; left: var(--flake-left); color: rgba(255,255,255,.92); font-size: var(--flake-size); line-height: 1; text-shadow: 0 1px 2px rgba(0,0,0,.14); animation: snowfall var(--flake-duration) var(--flake-delay) linear infinite; }
+body:not(.dark).christmas-theme .snowfall span { -webkit-text-stroke: .35px rgba(0,0,0,.82); text-shadow: 0 0 1px rgba(0,0,0,.15); }
+@keyframes snowfall { to { transform: translate3d(42px,112vh,0) rotate(360deg); } }
 body.dark {
   color-scheme: dark; --page:#171821; --surface:rgba(35,36,49,.86); --surface-solid:#252633; --surface-soft:#292a38; --ink:#eeedf6; --muted:#a3a2b1; --line:#393a48; --accent-dark:#648fb8; --accent-soft:#303c49; --shadow:0 16px 40px rgba(0,0,0,.2),0 2px 8px rgba(0,0,0,.12);
 }
@@ -312,4 +317,7 @@ body.logo-3d .brand-mark svg { filter:drop-shadow(0 1px 1px rgba(0,0,0,.32)); st
   .settings-layout { gap: 12px; }.google-actions { display: grid; grid-template-columns: 1fr 1fr; }.google-actions select { min-width: 0; }.google-actions #google-connect { grid-column: 1/-1; }
   .field-grid { gap: 8px; }.field-label input,.field-label select { font-size: 10px; }.modal { padding: 19px; }.modal-backdrop { align-items: end; padding: 0; }.modal { max-height: 92vh; border-radius: 22px 22px 0 0; }
 }
-@media (prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior: auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; } }
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after { scroll-behavior: auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; }
+  body.christmas-theme .snowfall span { top: calc(var(--flake-index) * 4vh); animation: none; }
+}
